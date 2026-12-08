@@ -42,8 +42,14 @@ class UIManager:
     def __init__(self, engine):
         self.engine = engine
         self.app = ctk.CTk()
-        self.app.title("Fuinha v4.0")
-        self.app.geometry("650x800")
+        self.app.title("Fuinha v4.1")
+        self.app.geometry("680x840")
+        self.mini_mode = False
+        self.mini_frame = None
+        self.mini_label = None
+        self.cpu_val_label = None
+        self.temp_val_label = None
+        self.ram_val_label = None
         self.header_frame = None
         self.dl_block = None
         self.dl_val_label = None
@@ -75,7 +81,10 @@ class UIManager:
         self._schedule_queue_check()
 
     def _load_language(self):
-        sys_lang = locale.getdefaultlocale()[0]
+        try:
+            sys_lang = locale.getlocale()[0] or os.environ.get("LANG", "pt_BR")
+        except Exception:
+            sys_lang = "pt_BR"
         if sys_lang and 'pt' in sys_lang.lower():
             self.language = "pt_BR"
         else:
@@ -95,18 +104,95 @@ class UIManager:
         for widget in self.app.winfo_children():
             widget.destroy()
         self.app.title(self.locales["title"])
+
+        # Barra superior rápida com botão de Modo Mini (HUD flutuante)
+        top_bar = ctk.CTkFrame(self.app, fg_color="transparent")
+        top_bar.pack(fill="x", padx=15, pady=(10, 0))
+        ctk.CTkLabel(
+            top_bar,
+            text="🦡 Fuinha Monitor",
+            font=ctk.CTkFont(size=15, weight="bold"),
+            text_color="#00FFAA"
+        ).pack(side="left")
+        ctk.CTkButton(
+            top_bar,
+            text="📌 Modo Mini",
+            width=115,
+            height=28,
+            fg_color="#1f2937",
+            hover_color="#0F5132",
+            command=self.toggle_mini_mode
+        ).pack(side="right")
+
         self.tabview = CTkTabview(self.app)
-        self.tabview.pack(fill="both", expand=True, padx=10, pady=10)
+        self.tabview.pack(fill="both", expand=True, padx=10, pady=(4, 10))
         self.network_tab = self.tabview.add(self.locales.get("active_apps", "Monitor Rede"))
         self.logs_tab = self.tabview.add(self.locales.get("logs_tab", "Logs"))
         self.setup_network_tab()
         self.setup_logs_tab()
         self.setup_footer()
 
+    def toggle_mini_mode(self):
+        if not self.mini_mode:
+            self.mini_mode = True
+            for w in self.app.winfo_children():
+                w.pack_forget()
+            self.mini_frame = ctk.CTkFrame(self.app, fg_color="#111827", border_width=2, border_color="#00FFAA", corner_radius=12)
+            self.mini_frame.pack(fill="both", expand=True, padx=6, pady=6)
+            self.mini_label = ctk.CTkLabel(
+                self.mini_frame,
+                text="🌡️ --°C  |  ⚡ --%  |  🧠 --G  |  ⬇️ 0.0M",
+                font=ctk.CTkFont(size=13, weight="bold"),
+                text_color="#F4F2EB"
+            )
+            self.mini_label.pack(side="left", padx=(12, 6), pady=8)
+            ctk.CTkButton(
+                self.mini_frame,
+                text="Expandir",
+                width=72,
+                height=26,
+                fg_color="#0F5132",
+                hover_color="#198754",
+                command=self.toggle_mini_mode
+            ).pack(side="right", padx=(0, 8), pady=8)
+            self.app.geometry("430x58+20+44")
+            self.app.attributes('-topmost', True)
+        else:
+            self.mini_mode = False
+            if self.mini_frame:
+                self.mini_frame.destroy()
+                self.mini_frame = None
+                self.mini_label = None
+            self.app.attributes('-topmost', False)
+            self.app.geometry("680x840")
+            self.setup_ui()
+
     def setup_network_tab(self):
-        # Headers
+        # Hardware Row (CPU %, Temperatura °C e RAM)
+        hw_frame = ctk.CTkFrame(self.network_tab, fg_color="transparent")
+        hw_frame.pack(fill="x", padx=20, pady=(8, 4))
+
+        cpu_box = ctk.CTkFrame(hw_frame, fg_color="#1a1a1a", border_width=1, border_color="#38BDF8")
+        cpu_box.pack(side="left", fill="both", expand=True, padx=(0, 6))
+        ctk.CTkLabel(cpu_box, text="CPU ⚡", font=ctk.CTkFont(size=12, weight="bold"), text_color="#38BDF8").pack(pady=(6, 0))
+        self.cpu_val_label = ctk.CTkLabel(cpu_box, text="0.0%", font=ctk.CTkFont(size=20, weight="bold"))
+        self.cpu_val_label.pack(pady=(0, 6))
+
+        temp_box = ctk.CTkFrame(hw_frame, fg_color="#1a1a1a", border_width=1, border_color="#F59E0B")
+        temp_box.pack(side="left", fill="both", expand=True, padx=6)
+        ctk.CTkLabel(temp_box, text="TEMP 🌡️", font=ctk.CTkFont(size=12, weight="bold"), text_color="#F59E0B").pack(pady=(6, 0))
+        self.temp_val_label = ctk.CTkLabel(temp_box, text="-- °C", font=ctk.CTkFont(size=20, weight="bold"))
+        self.temp_val_label.pack(pady=(0, 6))
+
+        ram_box = ctk.CTkFrame(hw_frame, fg_color="#1a1a1a", border_width=1, border_color="#34D399")
+        ram_box.pack(side="left", fill="both", expand=True, padx=(6, 0))
+        ctk.CTkLabel(ram_box, text="RAM 🧠", font=ctk.CTkFont(size=12, weight="bold"), text_color="#34D399").pack(pady=(6, 0))
+        self.ram_val_label = ctk.CTkLabel(ram_box, text="0.0 / 0.0 G", font=ctk.CTkFont(size=18, weight="bold"))
+        self.ram_val_label.pack(pady=(0, 6))
+
+        # Headers (Rede)
         self.header_frame = ctk.CTkFrame(self.network_tab, fg_color="transparent")
-        self.header_frame.pack(fill="x", padx=20, pady=10)
+        self.header_frame.pack(fill="x", padx=20, pady=6)
         self.dl_block = ctk.CTkFrame(self.header_frame, fg_color="#1a1a1a", border_width=2, border_color="#00FFAA")
         self.dl_block.pack(side="left", fill="both", expand=True, padx=(0, 10))
         ctk.CTkLabel(self.dl_block, text=self.locales["download"] + " ⬇️", font=ctk.CTkFont(size=14, weight="bold"), text_color="#00FFAA").pack(pady=(10, 0))
@@ -199,6 +285,36 @@ class UIManager:
         self.stats_queue.put(stats)
 
     def update_network_tab(self, stats):
+        cpu_pct = stats.get('cpu_percent', 0.0)
+        cpu_temp = stats.get('cpu_temp')
+        ram_used = stats.get('ram_used_gb', 0.0)
+        ram_total = stats.get('ram_total_gb', 0.0)
+        ram_pct = stats.get('ram_percent', 0.0)
+        temp_str = f"{cpu_temp:.0f}°C" if cpu_temp is not None else "N/D"
+
+        # Atualiza tooltip da bandeja em tempo real
+        if self.tray_icon:
+            try:
+                self.tray_icon.title = f"Fuinha: {temp_str} | CPU {cpu_pct:.0f}% | RAM {ram_used:.1f}G | ↓{stats['total_dl_mb']:.1f}M"
+            except Exception:
+                pass
+
+        # Se estiver no Modo Mini, atualiza apenas o HUD compacto
+        if self.mini_mode and self.mini_label:
+            self.mini_label.configure(
+                text=f"🌡️ {temp_str}  |  ⚡ {cpu_pct:.0f}%  |  🧠 {ram_used:.1f}/{ram_total:.0f}G  |  ⬇️ {stats['total_dl_mb']:.1f}M"
+            )
+            return
+
+        # Hardware cards
+        if self.cpu_val_label:
+            self.cpu_val_label.configure(text=f"{cpu_pct:.1f}%")
+        if self.temp_val_label:
+            temp_color = "#34D399" if (cpu_temp is not None and cpu_temp < 65) else ("#F59E0B" if (cpu_temp is not None and cpu_temp < 80) else "#EF4444")
+            self.temp_val_label.configure(text=temp_str, text_color=temp_color)
+        if self.ram_val_label:
+            self.ram_val_label.configure(text=f"{ram_used:.1f}/{ram_total:.1f}G ({ram_pct:.0f}%)")
+
         # Headers
         self.dl_val_label.configure(text=f"{stats['total_dl_mb']:.1f} Mbps")
         self.ul_val_label.configure(text=f"{stats['total_ul_mb']:.1f} Mbps")
@@ -294,18 +410,22 @@ class UIManager:
             print(f"Aviso Tray Icon: {e}")
 
     def withdraw_window(self):
-        self.app.withdraw()
+        self.app.after(0, self.app.withdraw)
 
     def show_window(self, icon=None, item=None):
-        self.app.deiconify()
-        self.app.lift()
-        self.app.focus_force()
+        def _show():
+            self.app.deiconify()
+            self.app.lift()
+            self.app.focus_force()
+        self.app.after(0, _show)
 
     def quit_window(self, icon=None, item=None):
-        if self.tray_icon:
-            self.tray_icon.stop()
-        self.engine.stop()
-        self.app.quit()
+        def _quit():
+            if self.tray_icon:
+                self.tray_icon.stop()
+            self.engine.stop()
+            self.app.quit()
+        self.app.after(0, _quit)
 
     def run(self):
         self.engine.start()

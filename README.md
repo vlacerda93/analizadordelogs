@@ -1,7 +1,12 @@
-# 🦡 Fuinha Network Monitor (v4.0)
+# 🦡 Fuinha Network & Hardware Monitor (v4.1)
 
-**Monitor de tráfego de rede e analisador de logs em tempo real.**  
-O Fuinha traduz os pacotes de dados da sua rede e mapeia diretamente quais aplicativos (Brave, Discord, IDE, etc.) estão consumindo sua banda.
+**Monitor de tráfego de rede, hardware (CPU, Temperatura °C e RAM) e analisador de logs em tempo real.**
+O Fuinha traduz os pacotes de dados da sua rede, mapeia quais aplicativos (Brave, Discord, IDE, etc.) estão consumindo banda, acompanha **CPU %, temperatura da CPU em °C e uso de RAM** em tempo real e oferece um **Modo Mini** flutuante sempre visível.
+
+### Novidades da v4.1
+- **Monitoramento de Hardware em tempo real:** cards de **CPU %**, **Temperatura da CPU (°C)** (com cor dinâmica por faixa térmica via `k10temp`/`coretemp`/`acpitz`) e **RAM (GiB e %)**.
+- **📌 Modo Mini (HUD flutuante):** com 1 clique, encolhe o painel para uma barrinha compacta sempre no topo (`🌡️ °C | ⚡ % | 🧠 RAM | ⬇️ Mbps`) e atualiza também o tooltip do ícone na bandeja.
+- **Compatibilidade Linux / Fedora + Python 3.15:** correção de `locale.getlocale()`, callbacks *thread-safe* na bandeja (`pystray`) e execução isolada em `.venv` pelo `run_fuinha.sh`.
 
 ---
 
@@ -33,7 +38,9 @@ Dê um duplo clique em **`uninstall_fuinha.bat`** para remover todos os atalhos 
 
 ---
 
-## 🐧 Como Rodar no Linux
+## 🐧 Como Rodar no Linux (Fedora / Ubuntu / Debian)
+
+O script cria e ativa automaticamente uma `.venv` isolada com as dependências necessárias:
 
 ```bash
 chmod +x run_fuinha.sh

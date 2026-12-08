@@ -1,3 +1,4 @@
+import os
 import psutil
 import time
 import threading
@@ -8,6 +9,7 @@ class NetworkMonitor:
         self.running = False
         self.thread = None
         self.last_io = psutil.net_io_counters()
+        psutil.cpu_percent(interval=None)  # Inicializa baseline da CPU
         self.app_io = {}
         self.process_totals = {} # New: Tracks total bytes per process
         self.current_tip = None
@@ -61,12 +63,25 @@ class NetworkMonitor:
                     'ul_kb': ul_speed / 1024
                 }
 
+            # Hardware stats (CPU %, Temperatura °C e RAM)
+            cpu_percent = psutil.cpu_percent(interval=None)
+            cpu_temp = self._get_cpu_temperature()
+            vm = psutil.virtual_memory()
+            ram_used_gb = vm.used / (1024 ** 3)
+            ram_total_gb = vm.total / (1024 ** 3)
+            ram_percent = vm.percent
+
             # Prepare stats for UI
             stats = {
                 'total_dl_mb': (dl_speed * 8) / 1_000_000, # Converter para Mbps (Megabits por segundo)
                 'total_ul_mb': (ul_speed * 8) / 1_000_000, # Converter para Mbps
                 'total_dl_kb': dl_speed / 1024,
                 'total_ul_kb': ul_speed / 1024,
+                'cpu_percent': cpu_percent,
+                'cpu_temp': cpu_temp,
+                'ram_used_gb': ram_used_gb,
+                'ram_total_gb': ram_total_gb,
+                'ram_percent': ram_percent,
                 'apps': processed_apps,
                 'insight': self._generate_insight(dl_speed, ul_speed, apps),
                 'suspicious': suspicious
@@ -96,6 +111,22 @@ class NetworkMonitor:
             
         return self.current_tip
 
+    def _get_cpu_temperature(self):
+        try:
+            temps = psutil.sensors_temperatures()
+            if not temps:
+                return None
+            for key in ('k10temp', 'zenpower', 'coretemp', 'cpu_thermal', 'acpitz'):
+                entries = temps.get(key)
+                if entries:
+                    return entries[0].current
+            for entries in temps.values():
+                if entries:
+                    return entries[0].current
+        except Exception:
+            pass
+        return None
+
     def _get_active_apps(self):
         apps_found = {}
         suspicious_conns = []
@@ -105,6 +136,7 @@ class NetworkMonitor:
             for conn in conns:
                 # Filter for ESTABLISHED to focus on active transfers
                 if conn.status == 'ESTABLISHED' and conn.pid:
+                    try:
                         proc = psutil.Process(conn.pid)
                         name = proc.name()
                         
